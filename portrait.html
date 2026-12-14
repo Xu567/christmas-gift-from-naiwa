@@ -4568,7 +4568,7 @@
       TURN_EYE_TABLE.forEach((m) => { m.re[4] = 0; m.le[4] = 0; });
 
       const GLAZE_TINTS = {
-        classic: { color: '#f5e4c3', alpha: 0.11, lid: '#f7e589' },
+        classic: { color: '#f5e4c3', alpha: 0.03, lid: '#f7e589' },
         matcha:  { color: '#78ad83', alpha: 0.32, lid: '#a5cf9e' },
         cocoa:   { color: '#ad7344', alpha: 0.30, lid: '#d9ab6c' },
         berry:   { color: '#cf7c91', alpha: 0.30, lid: '#ebaab7' }
@@ -4581,13 +4581,13 @@
       // 同一张自定义贴图被 9 帧共用，其余帧在运行时复用第一帧的 data URI，省掉 8 份重复体积
       function portraitFrames(){
 const T=THREE, s=new T.Scene(), g=new T.Group(), cam=new T.OrthographicCamera(-2.2,2.2,2.25,-2.25,.1,20);
-cam.position.z=7;s.add(g,new T.HemisphereLight(0xfff6ed,0xffdbdb,1.05));
-for(const [x,y,z,p] of [[-4,6,5,1.05],[3,3,-3,1.6],[3,0,5,.32]]){
+cam.position.z=7;s.add(g,new T.HemisphereLight(0xfff6ed,0xffdbdb,0.7));
+for(const [x,y,z,p] of [[-4,6,5,0.7],[3,3,-3,0.8],[3,0,5,.15]]){
 const light=new T.DirectionalLight(0xffffff,p);light.position.set(x,y,z);s.add(light)}
 const skin=0xffbf97,hair=0x191824,coat=0x252738,ink=0x160f19,gold=0xffbe54;
 const sphere=new T.SphereGeometry(1,40,30);
 function part(geo,c,x,y,z){
-const a=new T.Mesh(geo,new T.MeshStandardMaterial({color:c,roughness:.55}));
+const a=new T.Mesh(geo,new T.MeshStandardMaterial({color:c,roughness:.88}));
 a.position.set(x,y,z);g.add(a);return a}
 function ball(c,x,y,z,w,h,d,r=0){const a=part(sphere,c,x,y,z);a.scale.set(w,h,d);a.rotation.z=r;return a}
 function line(c,r,pts,loop=false){const curve=new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(...p)),loop);
@@ -4624,7 +4624,7 @@ line(0xfffaf4,.033,[[-.255,.218,1],[0,.158,1.025],[.255,.218,1]]);
 const renderer=new T.WebGLRenderer({alpha:true,antialias:true});
 renderer.setSize(450,460);renderer.outputEncoding=T.sRGBEncoding;
 const frames=[];
-for(let i=0;i<9;i++){g.rotation.y=(8-i)*Math.PI/8;renderer.render(s,cam);frames.push(renderer.domElement.toDataURL())}
+for(let i=0;i<9;i++){g.rotation.y=i*2*Math.PI/9;renderer.render(s,cam);frames.push(renderer.domElement.toDataURL())}
 g.children.forEach(a=>{a.geometry.dispose();a.material.dispose()});renderer.dispose();renderer.forceContextLoss();return frames;
 }
 const frames3D=portraitFrames();turnImgEls.forEach((im,i)=>im.src=frames3D[i]);
@@ -6151,7 +6151,7 @@ mochiAtlasTex.needsUpdate = true;
               if (v < uClipTopV) discard;
 
               float idx0 = clamp(floor(uAngleIdx), 0.0, 8.0);
-              float idx1 = clamp(idx0 + 1.0, 0.0, 8.0);
+              float idx1 = mod(idx0 + 1.0, 9.0);
               float frac = smoothstep(0.0, 1.0, uAngleIdx - idx0);
 
               vec4 colA = sampleCell(idx0, uFlipX);
@@ -6187,7 +6187,7 @@ mochiAtlasTex.needsUpdate = true;
           map: warmGlowTex,
           color: 0xf8ce46,
           transparent: true,
-          opacity: 0.28,
+          opacity: 0.06,
           blending: THREE.AdditiveBlending,
           depthWrite: false
         }));
@@ -8440,11 +8440,10 @@ mochiAtlasTex.needsUpdate = true;
       function drawSoftMochiFrog2D(destCtx, cx, footY, drawW, drawH, opts) {
         const yawRad = opts.yawRad || 0; // 0 = facing viewer directly
         const normYaw = Math.atan2(Math.sin(yawRad), Math.cos(yawRad)); // [-PI, PI]
-        const absDeg = Math.abs(normYaw) * (180 / Math.PI); // 0° front -> 180° back
-        const angleIdx = clamp(8.0 - absDeg / 22.5, 0.0, 8.0);
-        const flipX = normYaw > 0.001;
+        const angleIdx = ((normYaw / (2 * Math.PI) * 9) + 9) % 9;
+        const flipX = false;
         const f0 = Math.floor(angleIdx);
-        const f1 = Math.min(8, f0 + 1);
+        const f1 = (f0 + 1) % 9;
         const mix = angleIdx - f0;
 
         const localDx = flipX ? -opts.lookDx : opts.lookDx;
@@ -8468,7 +8467,7 @@ mochiAtlasTex.needsUpdate = true;
         const x0 = -drawW * 0.5;
         const y0 = -drawH * footAnchorRatio;
 
-        destCtx.globalAlpha = (opts.alpha === undefined ? 1 : opts.alpha) * (1 - mix * (f1 !== f0 ? 0.45 : 0));
+        destCtx.globalAlpha = (opts.alpha === undefined ? 1 : opts.alpha);
         destCtx.drawImage(mochi2dCellA, x0, y0, drawW, drawH);
 
         if (mix > 0.01 && f1 !== f0) {
@@ -9529,12 +9528,7 @@ mochiAtlasTex.needsUpdate = true;
           introCeremony.heroTilt, introCeremony.heroTiltVel, state.smoothLookX * 0.045, 110, 9.0, dt
         );
 
-        if (!introCeremony.isPettingHero) {
-          // Gently return spin toward front-facing cursor gaze
-          const nearestTurn = Math.round(introCeremony.heroYawTarget / (Math.PI * 2)) * (Math.PI * 2);
-          const gazeYaw = nearestTurn - state.smoothLookX * 0.36;
-          introCeremony.heroYawTarget = lerp(introCeremony.heroYawTarget, gazeYaw, Math.min(1, dt * 3.8));
-        }
+        // Keep the chosen orientation after dragging instead of snapping back to the front.
         [introCeremony.heroYaw, introCeremony.heroYawVel] = stepSpring(
           introCeremony.heroYaw, introCeremony.heroYawVel, introCeremony.heroYawTarget, 96, 9.5, dt
         );
@@ -10300,11 +10294,13 @@ mochiAtlasTex.needsUpdate = true;
 
           const dotFV = clamp(fx * vx + fz * vz, -1, 1);
           const dotFRight = fx * vz - fz * vx;
-          const angleDeg = Math.acos(clamp(-dotFV, -1, 1)) * (180 / Math.PI);
+          const signedAngle = Math.atan2(dotFRight, dotFV);
 
           const u = m.rig.shaderMat.uniforms;
-          u.uAngleIdx.value = clamp(angleDeg / 22.5, 0.0, 8.0);
-          u.uFlipX.value = dotFRight < 0 ? 1.0 : 0.0;
+          // Keep ornaments facing forward as the tree rotates. Blending two
+          // different portrait frames made their faces appear to flicker.
+          u.uAngleIdx.value = 0.0;
+          u.uFlipX.value = 0.0;
           u.uSquish.value = m.squish + Math.sin(elapsed * 2.2 + m.wavePhase) * 0.035;
           u.uSwayPhase.value = elapsed * wiggleFreq + m.wavePhase;
           u.uWiggleAmp.value = 0.015 + state.wiggleTempo * 0.024 + Math.abs(m.velZ) * 0.012;
